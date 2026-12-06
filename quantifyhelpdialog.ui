@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>QuantifyHelpDialog</class>
+ <widget class="QDialog" name="QuantifyHelpDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>556</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Dialog</string>
+  </property>
+  <layout class="QGridLayout" name="gridLayout">
+   <item row="0" column="0">
+    <widget class="QTabWidget" name="tabWidget">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="tabIntro">
+      <attribute name="title">
+       <string>介绍</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_2">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserIntro"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabQuickStart">
+      <attribute name="title">
+       <string>快速入门</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_14">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserQuickStart"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabNamelist">
+      <attribute name="title">
+       <string>名单</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_9">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserNamelist"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabQuantify">
+      <attribute name="title">
+       <string>统计</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_7">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserQuantify"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabRecord">
+      <attribute name="title">
+       <string>记录</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_5">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserRecord"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabRule">
+      <attribute name="title">
+       <string>规则</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_3">
+       <item row="0" column="0">
+        <widget class="QTabWidget" name="subTabRule">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="tabRuleIntro">
+          <attribute name="title">
+           <string>介绍</string>
+          </attribute>
+          <layout class="QGridLayout" name="gridLayout_10">
+           <item row="0" column="0">
+            <widget class="QTextBrowser" name="textBrowserRuleIntro"/>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="tabRuleNative">
+          <attribute name="title">
+           <string>Native</string>
+          </attribute>
+          <layout class="QGridLayout" name="gridLayout_11">
+           <item row="0" column="0">
+            <widget class="QTextBrowser" name="textBrowserRuleNative"/>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="tabRuleJs">
+          <attribute name="title">
+           <string>JavaScript</string>
+          </attribute>
+          <layout class="QGridLayout" name="gridLayout_12">
+           <item row="0" column="0">
+            <widget class="QTextBrowser" name="textBrowserRuleJs"/>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabGroup">
+      <attribute name="title">
+       <string>组</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_6">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserGroup"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabConfig">
+      <attribute name="title">
+       <string>配置</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_4">
+       <item row="1" column="0">
+        <widget class="QTextBrowser" name="textBrowserConfig"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabSecurity">
+      <attribute name="title">
+       <string>安全</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_8">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserSecurity"/>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="tabAbout">
+      <attribute name="title">
+       <string>关于</string>
+      </attribute>
+      <layout class="QGridLayout" name="gridLayout_13">
+       <item row="0" column="0">
+        <widget class="QTextBrowser" name="textBrowserAbout"/>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

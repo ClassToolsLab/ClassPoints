@@ -1,0 +1,18 @@
+<RCC>
+    <qresource prefix="/keys">
+        <file>keys/public.pem</file>
+    </qresource>
+    <qresource prefix="/quantify">
+        <file>icons/app.png</file>
+        <file>icons/app_24.png</file>
+        <file>icons/app_48.png</file>
+        <file>icons/app_96.png</file>
+        <file>icons/app_512.png</file>
+        <file>icons/view.svg</file>
+        <file>icons/entry.svg</file>
+        <file>icons/roster.svg</file>
+        <file>icons/edit.svg</file>
+        <file>icons/settings.svg</file>
+        <file>icons/help.svg</file>
+    </qresource>
+</RCC>
