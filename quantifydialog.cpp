@@ -197,18 +197,10 @@ bool QuantifyDialog::readConfig() {
 
     // 插件数据根为框架分配的库目录 <模块目录>/data/<local-uuid>/data：
     // 配置位于其 config/ 子目录，业务数据位于其 data/ 子目录。
-    QString packageRoot;
     QString configFilePath;
     if (PPlugin && !PPlugin->localUuid().isNull()) {
-        packageRoot = PPlugin->libraryDir().absolutePath();
         configFilePath =
             PPlugin->configDir().filePath(QString::fromLatin1(Package::ConfigFile));
-    } else {
-        // 未分配实例 UUID 时退回旧的插件目录布局。
-        QDir pluginDir = PPlugin->path();
-        pluginDir.cdUp();
-        packageRoot = pluginDir.filePath("Quantify");
-        configFilePath = QDir(packageRoot).filePath("config/config.json");
     }
     // config.json 由框架在注册插件时创建，因此文件存在不等于首次使用配置；
     // 以业务键 path 是否存在判断是否已初始化。
@@ -217,13 +209,6 @@ bool QuantifyDialog::readConfig() {
         QMessageBox::information(this, "首次使用",
                                  "前往 设置>新建配置-新建 创建初始数据后开始使用");
     };
-
-    // 包根目录不再持久化（由 PPlugin 运行时推导）；此处清除旧版本写入的绝对路径。
-    setConfigDir(d->m_components->config, packageRoot);
-
-    QString path = getTermDir(d->m_components->config).path();
-    QString addon = resolvePathWithKey(d->m_components->config, DirAddon).path();
-    QString temp = resolvePathWithKey(d->m_components->config, DirTemplate).path();
 
     auto findPrivateKey = []() -> QString {
         QFileInfoList drives = QDir::drives();
@@ -255,21 +240,23 @@ bool QuantifyDialog::readConfig() {
         }
     }
 
-    if (path.isEmpty()) {
+    // 路径/工具/模板目录缺失或为空时补默认值；确有改动则立即落盘，
+    // 保证默认值与其它配置项行为一致。
+    bool configChanged = false;
+    if (d->m_components->config->value(DirPath).toString().trimmed().isEmpty()) {
         QMessageBox::information(this, "提示", "无路径！将使用默认路径");
-        path = "./term1";
-        d->m_components->config->setValue(DirPath, path);
     }
-    if (addon.isEmpty()) {
-        addon = "./addon";
-        d->m_components->config->setValue(DirAddon, addon);
-    }
-    if (temp.isEmpty()) {
-        temp = "./template";
-        d->m_components->config->setValue(DirTemplate, temp);
-    }
-    if (d->m_components->config->value(VarEngine).toString() != EngineJS)
+    if (fillDefaultConfigValues(d->m_components->config))
+        configChanged = true;
+    const QString engine =
+        d->m_components->config->value(VarEngine).toString();
+    if (engine != EngineJS) {
+        if (engine != EngineNative)
+            configChanged = true;
         d->m_components->config->setValue(VarEngine, EngineNative);
+    }
+    if (configChanged && !configFilePath.isEmpty())
+        d->m_components->config->save(configFilePath);
 
     return true;
 }

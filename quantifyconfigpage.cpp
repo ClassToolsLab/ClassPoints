@@ -42,16 +42,25 @@
 #include "WECore/we/we.h"
 #include "WECore/we/weclass.h"
 
+#include "WECore/config/WConfigDataBase.h"
+#include "WECore/config/WConfigDataSelect.h"
+
 #include <QComboBox>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFileInfoList>
 #include <QFont>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMetaObject>
+#include <QRegularExpression>
 #include <QShowEvent>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using namespace we;
 using namespace we::config;
@@ -66,6 +75,104 @@ const QString kTemplate = QStringLiteral("template");
 const QString kEngine = QStringLiteral("engine");
 const QString kEncryption = QStringLiteral("encryption");
 const QString kKeyStatus = QStringLiteral("keyStatus");
+const QString kDefaultTermName = QStringLiteral("term1");
+
+bool isTermDirectory(const QDir &dir) {
+    if (!dir.exists())
+        return false;
+    return dir.exists(DirRule) || dir.exists(DirRecord) || dir.exists(DirGroup) ||
+           QFile::exists(dir.filePath(QStringLiteral("namelist.json")));
+}
+
+// 列出可选学期目录：扫描 <data> 下看起来是学期目录的子目录，并补充默认
+// term1 与当前值。返回值即下拉框存储值（统一为 "./termN" 形式，自定义/绝对
+// 路径保留原值）。
+QStringList termSelectOptions(we::WMetaDocument *doc, const QString &currentValue) {
+    QStringList names;
+    const QDir dataDir = getDataDir(doc);
+    if (dataDir.exists()) {
+        const QFileInfoList entries =
+            dataDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QFileInfo &fi : entries) {
+            const QString name = fi.fileName();
+            if (name.compare(DirAddon, Qt::CaseInsensitive) == 0 ||
+                name.compare(DirTemplate, Qt::CaseInsensitive) == 0)
+                continue;
+            if (isTermDirectory(QDir(fi.absoluteFilePath())))
+                names.append(name);
+        }
+    }
+    names.append(kDefaultTermName);
+
+    const QString current = currentValue.trimmed();
+    if (!current.isEmpty()) {
+        const QString cleaned = QDir::cleanPath(current);
+        if (!QDir::isAbsolutePath(current) &&
+            !cleaned.startsWith(QStringLiteral(".."))) {
+            QString bare = cleaned;
+            if (bare.startsWith(QStringLiteral("./")))
+                bare = bare.mid(2);
+            if (!bare.isEmpty() && !bare.contains(QLatin1Char('/')) &&
+                !bare.contains(QLatin1Char('\\')))
+                names.append(bare);
+        }
+    }
+    names.removeDuplicates();
+    std::sort(names.begin(), names.end(), [](const QString &a, const QString &b) {
+        static const QRegularExpression re(QStringLiteral("^(.*?)(\\d+)$"));
+        const QRegularExpressionMatch ma = re.match(a);
+        const QRegularExpressionMatch mb = re.match(b);
+        if (ma.hasMatch() && mb.hasMatch() &&
+            ma.captured(1) == mb.captured(1))
+            return ma.captured(2).toInt() < mb.captured(2).toInt();
+        return a < b;
+    });
+
+    QStringList options;
+    for (const QString &name : names)
+        options.append(QStringLiteral("./") + name);
+
+    // 兼容绝对路径或其它自定义相对路径：作为选项保留，避免打开设置页时被吞掉。
+    if (!current.isEmpty()) {
+        bool mappedToTermOption = false;
+        if (!current.contains(QLatin1Char('/')) &&
+            !current.contains(QLatin1Char('\\')) &&
+            !QDir::isAbsolutePath(current)) {
+            mappedToTermOption = true; // 裸目录名已映射为 "./<name>"
+        } else if (current.startsWith(QStringLiteral("./")) ||
+                   current.startsWith(QStringLiteral(".\\"))) {
+            QString bare = QDir::cleanPath(current);
+            if (bare.startsWith(QStringLiteral("./")))
+                bare = bare.mid(2);
+            mappedToTermOption =
+                !bare.contains(QLatin1Char('/')) && names.contains(bare);
+        }
+        if (!mappedToTermOption && !options.contains(current))
+            options.append(current);
+    }
+    return options;
+}
+
+// 把当前值规范成下拉框里的选项值：裸目录名映射为 "./termN"。
+QString normalizeTermSelection(const QString &value,
+                               const QStringList &options) {
+    const QString trimmed = value.trimmed();
+    if (trimmed.isEmpty())
+        return defaultConfigValue(DirPath);
+    if (options.contains(trimmed))
+        return trimmed;
+    const QString cleaned = QDir::cleanPath(trimmed);
+    if (options.contains(cleaned))
+        return cleaned;
+    if (!cleaned.contains(QLatin1Char('/')) &&
+        !cleaned.contains(QLatin1Char('\\')) &&
+        !QDir::isAbsolutePath(cleaned)) {
+        const QString canonical = QStringLiteral("./") + cleaned;
+        if (options.contains(canonical))
+            return canonical;
+    }
+    return trimmed;
+}
 
 // 「关于」页内容：由设置模板中的容器型 display 项承载。
 QWidget *buildAboutPanel(QWidget *parent) {
@@ -148,12 +255,6 @@ QuantifyConfigPage::QuantifyConfigPage(WMetaDocument *doc,
 
     // 镜像子配置：独立保存在 <root>/settings.json。
     QDir configDir = PPlugin->configDir();
-    if (configDir.path().isEmpty()) {
-        // 未分配实例 UUID 时退回旧的插件目录布局。
-        QDir pluginDir = PPlugin->path();
-        pluginDir.cdUp();
-        configDir = QDir(pluginDir.filePath(QStringLiteral("Quantify")));
-    }
     QDir().mkpath(configDir.absolutePath());
     const QString subConfigPath =
         configDir.filePath(QStringLiteral("settings.json"));
@@ -162,11 +263,16 @@ QuantifyConfigPage::QuantifyConfigPage(WMetaDocument *doc,
     m_config->initialize(subConfigPath, m_template);
     buildGroups(); // 模板不会拷贝分组，需在 initialize 之后挂到文档根上
 
-    // 用当前 WMetaDocument 播种镜像，使首次打开设置页时显示插件的真实配置。
+    // 用当前 WMetaDocument 播种镜像，使首次打开设置页时显示插件的真实配置；
+    // 缺失或为空的路径项回退到默认值（path -> ./term1、addon -> ./addon、
+    // template -> ./template），不覆盖已有的用户值。
     if (m_doc) {
-        m_config->setValue(kPath, m_doc->value(DirPath));
-        m_config->setValue(kAddon, m_doc->value(DirAddon));
-        m_config->setValue(kTemplate, m_doc->value(DirTemplate));
+        const QStringList options = refreshTermOptions();
+        const QString pathValue = normalizeTermSelection(
+            configValue(m_doc, DirPath), options);
+        m_config->setValue(kPath, pathValue);
+        m_config->setValue(kAddon, configValue(m_doc, DirAddon));
+        m_config->setValue(kTemplate, configValue(m_doc, DirTemplate));
         m_config->setValue(kEngine, m_doc->value(VarEngine));
         m_config->save();
     }
@@ -211,23 +317,26 @@ void QuantifyConfigPage::buildTemplate() {
     auto *tpl = new WConfigTemplate;
 
     // ---- 可见设置（值项）----
-    // 三个目录改用 WConfig 内置自定义类型 "path"：渲染为「输入框 + 浏览按钮」，
-    // 浏览目录的能力由控件自带，无需再挂单独的「浏览xxx」动作项。
-    tpl->addCustom(
+    // 操行路径（学期目录）改为下拉框：选项来自 <data> 下已有学期目录、默认
+    // term1 以及当前值（兼容旧的自定义/绝对路径），存储值统一为 "./termN"。
+    const QString currentPath = configValue(m_doc, DirPath);
+    const QStringList pathOptions = termSelectOptions(m_doc, currentPath);
+    tpl->addSelect(
         QString(), kPath,
         WConfigItemInfo()
-            .defaultValue(QStringLiteral("./term1"))
-            .defaultItem(QStringLiteral("path"))
+            .defaultValue(defaultConfigValue(DirPath))
             .displayName(QStringLiteral("操行路径"))
-            .description(QStringLiteral("记录/规则/名单所在目录（相对插件根目录）")));
+            .description(QStringLiteral("学期目录（记录/规则/名单所在目录，相对插件根目录）"))
+            .options(pathOptions));
+    // 工具目录与模板目录仍使用内置自定义类型 "path"。
     tpl->addCustom(QString(), kAddon,
                    WConfigItemInfo()
-                       .defaultValue(QStringLiteral("./addon"))
+                       .defaultValue(defaultConfigValue(DirAddon))
                        .defaultItem(QStringLiteral("path"))
                        .displayName(QStringLiteral("工具目录")));
     tpl->addCustom(QString(), kTemplate,
                    WConfigItemInfo()
-                       .defaultValue(QStringLiteral("./template"))
+                       .defaultValue(defaultConfigValue(DirTemplate))
                        .defaultItem(QStringLiteral("path"))
                        .displayName(QStringLiteral("模板目录")));
     tpl->addSelect(
@@ -426,14 +535,31 @@ void QuantifyConfigPage::reloadFromDoc() {
         m_widget->refreshDisplay();
 }
 
+QStringList QuantifyConfigPage::refreshTermOptions() {
+    QStringList options = termSelectOptions(m_doc, configValue(m_doc, DirPath));
+    if (!m_config || !m_config->document() || !m_config->document()->root())
+        return options;
+    WConfigDataBase *data = m_config->document()->root()->findConfigData(kPath);
+    if (!data)
+        return options;
+    WConfigItemInfo info = data->info();
+    if (info.options() != options) {
+        info.options(options);
+        data->setInfoRuntime(info);
+    }
+    return options;
+}
+
 void QuantifyConfigPage::seedFromDoc() {
     if (!m_doc || !m_config)
         return;
 
+    const QStringList options = refreshTermOptions();
     m_loading = true;
-    m_config->setTemporaryValue(kPath, m_doc->value(DirPath));
-    m_config->setTemporaryValue(kAddon, m_doc->value(DirAddon));
-    m_config->setTemporaryValue(kTemplate, m_doc->value(DirTemplate));
+    m_config->setTemporaryValue(
+        kPath, normalizeTermSelection(configValue(m_doc, DirPath), options));
+    m_config->setTemporaryValue(kAddon, configValue(m_doc, DirAddon));
+    m_config->setTemporaryValue(kTemplate, configValue(m_doc, DirTemplate));
     m_config->setTemporaryValue(kEngine, m_doc->value(VarEngine));
     m_loading = false;
 }
@@ -442,11 +568,19 @@ void QuantifyConfigPage::writeBackToDoc() {
     if (!m_doc || !m_config)
         return;
 
-    m_doc->setValue(DirPath, m_config->getValue(kPath).toString().trimmed());
-    m_doc->setValue(DirAddon,
-                    m_config->getValue(kAddon).toString().trimmed());
-    m_doc->setValue(DirTemplate,
-                    m_config->getValue(kTemplate).toString().trimmed());
+    QString path = m_config->getValue(kPath).toString().trimmed();
+    if (path.isEmpty())
+        path = defaultConfigValue(DirPath);
+    QString addon = m_config->getValue(kAddon).toString().trimmed();
+    if (addon.isEmpty())
+        addon = defaultConfigValue(DirAddon);
+    QString tmpl = m_config->getValue(kTemplate).toString().trimmed();
+    if (tmpl.isEmpty())
+        tmpl = defaultConfigValue(DirTemplate);
+
+    m_doc->setValue(DirPath, path);
+    m_doc->setValue(DirAddon, addon);
+    m_doc->setValue(DirTemplate, tmpl);
     m_doc->setValue(VarEngine, m_config->getValue(kEngine).toString());
     // 加密状态是程序自动判定的只读信息，不回写 VarEncryption。
 

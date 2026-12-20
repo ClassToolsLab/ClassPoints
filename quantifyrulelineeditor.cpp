@@ -46,6 +46,36 @@ const QStringList kActionVars = {QStringLiteral("t"),  QStringLiteral("s"),
                                  QStringLiteral("t3"), QStringLiteral("s1"),
                                  QStringLiteral("s2"), QStringLiteral("s3")};
 
+QString varLabel(const QString &var) {
+    if (var == QStringLiteral("t"))
+        return QStringLiteral("t 全部次数(t1+t2+t3)");
+    if (var == QStringLiteral("s"))
+        return QStringLiteral("s 全部分数(s1+s2+s3)");
+    if (var == QStringLiteral("t1"))
+        return QStringLiteral("t1 当日次数");
+    if (var == QStringLiteral("t2"))
+        return QStringLiteral("t2 本周次数");
+    if (var == QStringLiteral("t3"))
+        return QStringLiteral("t3 学期次数");
+    if (var == QStringLiteral("s1"))
+        return QStringLiteral("s1 当日分数");
+    if (var == QStringLiteral("s2"))
+        return QStringLiteral("s2 本周分数");
+    if (var == QStringLiteral("s3"))
+        return QStringLiteral("s3 学期分数");
+    return var;
+}
+
+void addVarItems(QComboBox *combo, const QStringList &vars) {
+    for (const QString &var : vars)
+        combo->addItem(varLabel(var), var);
+}
+
+void selectVar(QComboBox *combo, const QString &var) {
+    const int index = combo->findData(var);
+    combo->setCurrentIndex(index >= 0 ? index : 0);
+}
+
 QString compactNumber(double value) {
     QString text = QString::number(value, 'f', 2);
     while (text.endsWith('0'))
@@ -319,8 +349,8 @@ void QuantifyRuleLineDialog::addConditionRow(const QuantifyRuleCondition &cond,
     m_condTable->insertRow(row);
 
     auto *varCombo = new QComboBox(m_condTable);
-    varCombo->addItems(kConditionVars);
-    varCombo->setCurrentText(cond.var);
+    addVarItems(varCombo, kConditionVars);
+    selectVar(varCombo, cond.var);
     m_condTable->setCellWidget(row, 0, varCombo);
 
     auto *opCombo = new QComboBox(m_condTable);
@@ -357,8 +387,8 @@ void QuantifyRuleLineDialog::addActionRow(const QuantifyRuleAction &act,
     m_actTable->insertRow(row);
 
     auto *varCombo = new QComboBox(m_actTable);
-    varCombo->addItems(kActionVars);
-    varCombo->setCurrentText(act.var);
+    addVarItems(varCombo, kActionVars);
+    selectVar(varCombo, act.var);
     m_actTable->setCellWidget(row, 0, varCombo);
 
     auto *opCombo = new QComboBox(m_actTable);
@@ -378,7 +408,7 @@ void QuantifyRuleLineDialog::addActionRow(const QuantifyRuleAction &act,
     auto *mulCombo = new QComboBox(m_actTable);
     mulCombo->addItem(QStringLiteral("不乘"), QString());
     for (const QString &var : kActionVars)
-        mulCombo->addItem(QStringLiteral("× %1").arg(var), var);
+        mulCombo->addItem(QStringLiteral("× %1").arg(varLabel(var)), var);
     const int idx = mulCombo->findData(act.multiplier);
     mulCombo->setCurrentIndex(idx >= 0 ? idx : 0);
     m_actTable->setCellWidget(row, 3, mulCombo);
@@ -411,7 +441,10 @@ QuantifyRuleLine QuantifyRuleLineDialog::currentLine() const {
         auto *valueSpin = qobject_cast<QDoubleSpinBox *>(m_condTable->cellWidget(i, 2));
         auto *joinCombo = qobject_cast<QComboBox *>(m_condTable->cellWidget(i, 3));
         QuantifyRuleCondition cond;
-        cond.var = varCombo ? varCombo->currentText() : QStringLiteral("t1");
+        cond.var = varCombo ? varCombo->currentData().toString()
+                            : QStringLiteral("t1");
+        if (cond.var.isEmpty())
+            cond.var = QStringLiteral("t1");
         cond.op = opCombo ? QChar(opCombo->currentData().toString().at(0))
                           : QLatin1Char('>');
         cond.value = valueSpin ? valueSpin->value() : 0;
@@ -428,7 +461,10 @@ QuantifyRuleLine QuantifyRuleLineDialog::currentLine() const {
         auto *valueSpin = qobject_cast<QDoubleSpinBox *>(m_actTable->cellWidget(i, 2));
         auto *mulCombo = qobject_cast<QComboBox *>(m_actTable->cellWidget(i, 3));
         QuantifyRuleAction act;
-        act.var = varCombo ? varCombo->currentText() : QStringLiteral("s1");
+        act.var = varCombo ? varCombo->currentData().toString()
+                           : QStringLiteral("s1");
+        if (act.var.isEmpty())
+            act.var = QStringLiteral("s1");
         act.op = opCombo ? QChar(opCombo->currentData().toString().at(0))
                          : QLatin1Char('+');
         act.value = valueSpin ? valueSpin->value() : 0;

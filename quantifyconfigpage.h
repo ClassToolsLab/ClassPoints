@@ -34,6 +34,7 @@
 #ifndef QUANTIFYCONFIGPAGE_H
 #define QUANTIFYCONFIGPAGE_H
 
+#include <QStringList>
 #include <QWidget>
 
 #include "WECore/metadata/wmetadocument.h"
@@ -68,6 +69,7 @@ protected:
 private:
     void buildTemplate();
     void buildGroups();       // 在 initialize 之后把各项按区块分组（复刻原网格布局）
+    QStringList refreshTermOptions(); // 刷新操行路径下拉选项，返回当前选项列表
     void seedFromDoc();       // WMetaDocument -> WConfig（临时值）
     void writeBackToDoc();    // WConfig -> WMetaDocument 并落盘
     void syncToBackend();     // WConfig -> 原设置窗口控件（供动作槽读取）

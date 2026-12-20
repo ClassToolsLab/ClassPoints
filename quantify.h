@@ -48,7 +48,6 @@ const QString DirGroup = "group";           // <root>/data/<term>/group/
 const QString DirAddon = "addon";          // <root>/data/addon/
 const QString DirTemplate = "template";     // <root>/data/template/
 const QString DirPath = "path";             // <root>/data/<term>/
-const QString DirRoot = "_configDir";       // <root>（插件库目录 <local-uuid>/data）
 const QString VarEngine = "engine";         // js/native
 const QString VarEncryption = "encryption"; // bool
 const QString EngineNative = "native";
@@ -78,10 +77,16 @@ public:
     QuantifyHelpDialog *helpDialog = nullptr;
 };
 
+/// 配置项（path/addon/template）缺失或为空时使用的默认值。
+QString defaultConfigValue(const QString &key);
+/// 读取配置项；为空时返回默认值（仅 path/addon/template 有默认值）。
+QString configValue(we::WMetaDocument *doc, const QString &key);
+/// 将 path/addon/template 的空值补为默认值并写入文档，返回是否有改动。
+bool fillDefaultConfigValues(we::WMetaDocument *doc);
+
 QString resolvePath(we::WMetaDocument *doc, const QString &relativePath);
-/// 包存储根 <root>（保存在 DirRoot 中）。
+/// 包存储根 <root>（插件库目录 <local-uuid>/data）。
 QDir getConfigDir(we::WMetaDocument *doc);
-bool setConfigDir(we::WMetaDocument *doc, QString path);
 QDir getTermDir(we::WMetaDocument *doc);
 QDir resolvePathWithKey(we::WMetaDocument *doc, const QString &key);
 

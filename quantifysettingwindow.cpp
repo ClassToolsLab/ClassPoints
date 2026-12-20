@@ -104,9 +104,9 @@ void QuantifySettingWindow::loadSettings() {
         return;
 
     m_loading = true;
-    ui->editPath->setText(m_doc->value(DirPath).toString());
-    ui->editAddon->setText(m_doc->value(DirAddon).toString());
-    ui->editTemplate->setText(m_doc->value(DirTemplate).toString());
+    ui->editPath->setText(configValue(m_doc, DirPath));
+    ui->editAddon->setText(configValue(m_doc, DirAddon));
+    ui->editTemplate->setText(configValue(m_doc, DirTemplate));
     ui->comboEngine->setCurrentText(m_doc->value(VarEngine).toString());
     ui->checkEncrypt->setChecked(m_doc->value(VarEncryption).toBool());
 
@@ -150,7 +150,10 @@ void QuantifySettingWindow::on_btnOpenDir_clicked() {
 }
 
 void QuantifySettingWindow::on_btnPath_clicked() {
-    QString path = resolvePath(m_doc, ui->editPath->text());
+    const QString pathText = ui->editPath->text().trimmed().isEmpty()
+                                 ? defaultConfigValue(DirPath)
+                                 : ui->editPath->text();
+    QString path = resolvePath(m_doc, pathText);
     QDesktopServices::openUrl(QUrl("file:" + path, QUrl::TolerantMode));
 }
 
@@ -390,12 +393,9 @@ bool QuantifySettingWindow::createConfigFile(const QString &configPath,
 
     QJsonObject configObj;
     configObj[DirPath] = "./" + termDirName;
-    configObj[DirAddon] =
-        m_doc->contains(DirAddon) ? m_doc->value(DirAddon).toString() : "./addon";
+    configObj[DirAddon] = configValue(m_doc, DirAddon);
     configObj[VarEngine] = engineType;
-    configObj[DirTemplate] = m_doc->contains(DirTemplate)
-                                 ? m_doc->value(DirTemplate).toString()
-                                 : "./template";
+    configObj[DirTemplate] = configValue(m_doc, DirTemplate);
 
     QJsonDocument doc(configObj);
     QFile configFile(configPath);
@@ -413,9 +413,17 @@ void QuantifySettingWindow::on_btnSaveSettings_clicked() {
         return;
     }
 
-    m_doc->setValue(DirPath, ui->editPath->text().trimmed());
-    m_doc->setValue(DirAddon, ui->editAddon->text().trimmed());
-    m_doc->setValue(DirTemplate, ui->editTemplate->text().trimmed());
+    auto valueOrDefault = [](const QString &text, const QString &defaultValue) {
+        const QString trimmed = text.trimmed();
+        return trimmed.isEmpty() ? defaultValue : trimmed;
+    };
+    m_doc->setValue(DirPath, valueOrDefault(ui->editPath->text(),
+                                            defaultConfigValue(DirPath)));
+    m_doc->setValue(DirAddon, valueOrDefault(ui->editAddon->text(),
+                                             defaultConfigValue(DirAddon)));
+    m_doc->setValue(DirTemplate,
+                    valueOrDefault(ui->editTemplate->text(),
+                                   defaultConfigValue(DirTemplate)));
     m_doc->setValue(VarEngine, ui->comboEngine->currentText());
     m_doc->setValue(VarEncryption, ui->checkEncrypt->isChecked());
 

@@ -4,5 +4,5 @@
     "Version": "1.0.0",
     "Author": "ClassToolsLab",
     "Homepage": "https://github.com/ClassToolsLab/ClassPoints",
-    "Desc": "Plugin for class quantification"
+    "Desc": "课堂量化评分，支持加减分、规则模板与记录统计"
 }

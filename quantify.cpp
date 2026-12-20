@@ -29,6 +29,7 @@
 #include "WECore/plugin/wplugindata.h"
 #include <QDir>
 #include <QFile>
+#include <QStringList>
 using namespace we;
 using namespace we::Consts;
 using namespace Quantify::Consts;
@@ -40,11 +41,42 @@ using namespace Quantify::Consts;
 ///
 /// 返回 <root>/<sub>；当插件库根目录未设置时返回空 QDir。
 static QDir packageSubDir(WMetaDocument *doc, const QString &sub) {
-    // 根目录优先由插件实例运行时推导，旧 DirRoot 仅在无实例上下文时兜底。
+    // 根目录由插件实例运行时推导。
     const QString root = Quantify::getConfigDir(doc).path();
     if (root.isEmpty())
         return QDir();
     return QDir(QDir(root).filePath(sub));
+}
+
+QString Quantify::defaultConfigValue(const QString &key) {
+    if (key == DirPath)
+        return QStringLiteral("./term1");
+    if (key == DirAddon)
+        return QStringLiteral("./addon");
+    if (key == DirTemplate)
+        return QStringLiteral("./template");
+    return QString();
+}
+
+QString Quantify::configValue(WMetaDocument *doc, const QString &key) {
+    const QString value = doc ? doc->value(key).toString().trimmed() : QString();
+    if (!value.isEmpty())
+        return value;
+    return defaultConfigValue(key);
+}
+
+bool Quantify::fillDefaultConfigValues(WMetaDocument *doc) {
+    if (!doc)
+        return false;
+    const QStringList keys = {DirPath, DirAddon, DirTemplate};
+    bool changed = false;
+    for (const QString &key : keys) {
+        if (!doc->value(key).toString().trimmed().isEmpty())
+            continue;
+        doc->setValue(key, defaultConfigValue(key));
+        changed = true;
+    }
+    return changed;
 }
 
 QString Quantify::resolvePath(WMetaDocument *doc, const QString &relativePath) {
@@ -63,26 +95,20 @@ QString Quantify::resolvePath(WMetaDocument *doc, const QString &relativePath) {
 /// \return
 ///
 QDir Quantify::resolvePathWithKey(WMetaDocument *doc, const QString &key) {
-    return resolvePath(doc, doc->value(key).toString());
+    return resolvePath(doc, configValue(doc, key));
 }
 
 QDir Quantify::getConfigDir(WMetaDocument *doc) {
-    // 包存储根由框架在运行时推导（<模块目录>/data/<local-uuid>/data），不再持久化
-    // 绝对路径，避免移动目录后失效。仅在无实例上下文时回退旧的兼容键。
+    // 包存储根由框架在运行时推导（<模块目录>/data/<local-uuid>/data），不持久化绝对路径。
+    Q_UNUSED(doc);
     if (PPlugin && !PPlugin->localUuid().isNull())
         return PPlugin->libraryDir();
-    return QDir(doc ? doc->value(DirRoot).toString() : QString());
-}
-
-bool Quantify::setConfigDir(we::WMetaDocument *doc, QString path) {
-    Q_UNUSED(path);
-    // 旧版本把绝对路径写进了业务配置；这里主动清除，不再写入任何路径。
-    return doc && doc->remove(DirRoot);
+    return QDir();
 }
 
 QDir Quantify::getTermDir(we::WMetaDocument *doc)
 {
-    return resolvePath(doc, doc->value(DirPath).toString());
+    return resolvePath(doc, configValue(doc, DirPath));
 }
 
 QDir Quantify::getDataDir(we::WMetaDocument *doc) {
